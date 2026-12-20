@@ -31,9 +31,26 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Install Android SDK packages
+        shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          set -u
+          SDKMANAGER="$(command -v sdkmanager 2>/dev/null || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            for base in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk /opt/android-sdk; do
+              [ -n "$base" ] || continue
+              for candidate in "$base/cmdline-tools/latest/bin/sdkmanager" "$base"/cmdline-tools/*/bin/sdkmanager; do
+                if [ -x "$candidate" ]; then SDKMANAGER="$candidate"; break 2; fi
+              done
+            done
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            echo "Using sdkmanager at $SDKMANAGER"
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" >/dev/null || echo "sdkmanager install skipped (components may already exist)"
+          else
+            echo "sdkmanager not found; relying on preinstalled Android SDK (ANDROID_HOME=${ANDROID_HOME:-unset})"
+            ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}/platforms" 2>/dev/null || true
+          fi
 
       - name: Configure release signing (optional secrets)
         env:
