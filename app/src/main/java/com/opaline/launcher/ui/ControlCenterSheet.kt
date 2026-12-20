@@ -263,7 +263,6 @@ fun ControlCenterSheet(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
                 elevation = 0.dp,
-                lensCornerDp = 28f,
             ) {
                 Column(
                     modifier = Modifier
@@ -324,7 +323,6 @@ fun ControlCenterSheet(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
                 elevation = 0.dp,
-                lensCornerDp = 28f,
             ) {
                 Row(
                     modifier = Modifier
@@ -420,7 +418,6 @@ private fun ControlTile(
             ),
         shape = shape,
         elevation = 0.dp,
-        lensCornerDp = 28f,
         highlight = if (active) 1f else 0f,
     ) {
         Column(

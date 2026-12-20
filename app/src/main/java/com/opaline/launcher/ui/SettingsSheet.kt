@@ -146,12 +146,16 @@ fun SettingsSheet(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = when (prefs.glassQuality) {
-                        GlassQuality.FULL -> if (Build.VERSION.SDK_INT >= 33) {
-                            "Real backdrop blur plus an edge-refraction lens. Needs Android 13+."
+                        GlassQuality.FULL -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            "Layered tint, gloss and strong blur of the home behind open sheets. Needs Android 12+."
                         } else {
-                            "The refraction lens needs Android 13+. Opaline uses the best glass this device supports."
+                            "Full glass needs Android 12+. Opaline falls back to solid frosted surfaces on this device."
                         }
-                        GlassQuality.REDUCED -> "Backdrop blur on Android 12+. Lighter on the battery."
+                        GlassQuality.REDUCED -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            "The same glass with a lighter blur, easier on the battery. Needs Android 12+."
+                        } else {
+                            "Blur needs Android 12+. Opaline falls back to solid frosted surfaces on this device."
+                        }
                         GlassQuality.SOLID -> "Opaque frosted surfaces. Fastest, and works on every device."
                     },
                     color = palette.inkSecondary,
@@ -165,7 +169,7 @@ fun SettingsSheet(
                     label = {
                         when (it) {
                             GlassQuality.FULL -> "Full"
-                            GlassQuality.REDUCED -> "Blur"
+                            GlassQuality.REDUCED -> "Lite"
                             GlassQuality.SOLID -> "Solid"
                         }
                     },
@@ -318,7 +322,7 @@ fun SettingsSheet(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "A glass-first home for Android. When a device can't render the full glass pipeline, Opaline falls back to blur, then to solid frosted surfaces automatically.",
+                    text = "A glass-first home for Android. Opaline floats over your real wallpaper and layers frosted tint, gloss and a luminous rim. On Android 12+ open sheets blur the home behind them; older devices fall back to solid frosted surfaces.",
                     color = palette.inkSecondary,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -338,7 +342,6 @@ private fun SettingsCard(content: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(30.dp),
         elevation = 0.dp,
-        lensCornerDp = 30f,
     ) {
         Column(
             modifier = Modifier

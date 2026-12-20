@@ -3,6 +3,10 @@ package com.opaline.launcher.ui
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -10,8 +14,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -25,10 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -36,11 +41,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.opaline.launcher.LauncherViewModel
 import com.opaline.launcher.Overlay
+import com.opaline.launcher.data.GlassQuality
 import com.opaline.launcher.system.isDefaultLauncher
 import com.opaline.launcher.system.openAppInfo
 import com.opaline.launcher.system.openNotificationListenerSettings
-import com.opaline.launcher.ui.glass.Backdrop
-import com.opaline.launcher.ui.glass.LocalBackdrop
 import com.opaline.launcher.ui.glass.LocalGlassQuality
 import com.opaline.launcher.ui.glass.resolveGlassQuality
 import com.opaline.launcher.ui.theme.OpalineTheme
@@ -60,12 +64,14 @@ fun OpalineRoot(
     val notifItems by viewModel.notifItems.collectAsStateWithLifecycle()
     val notifConnected by viewModel.notifConnected.collectAsStateWithLifecycle()
 
-    val wallpaper = rememberWallpaperState()
-    val palette = remember(wallpaper?.average) { paletteFor(wallpaper?.average) }
+    // The real wallpaper is visible through the transparent window; we only need its
+    // dominant colors to derive ink/accent. Fall back to the system light/dark mode if
+    // the device cannot report wallpaper colors (e.g. Android 8.0).
+    val wallpaperAverage = rememberWallpaperAverage()
+    val systemDark = isSystemInDarkTheme()
+    val average = wallpaperAverage ?: if (systemDark) Color(0xFF1A1622) else Color(0xFFEDE7F0)
+    val palette = remember(average) { paletteFor(average) }
     val quality = remember(prefs.glassQuality) { resolveGlassQuality(prefs.glassQuality) }
-
-    var rootSize by remember { mutableStateOf(IntSize.Zero) }
-    val backdrop = remember(wallpaper, rootSize) { Backdrop(wallpaper, rootSize) }
 
     var isDefault by remember { mutableStateOf(isDefaultLauncher(context)) }
     var previewHome by rememberSaveable { mutableStateOf(false) }
@@ -100,38 +106,45 @@ fun OpalineRoot(
         controller.isAppearanceLightNavigationBars = lightIcons
     }
 
-    OpalineTheme(palette) {
-        CompositionLocalProvider(
-            LocalBackdrop provides backdrop,
-            LocalGlassQuality provides quality,
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .onSizeChanged { rootSize = it },
-            ) {
-                WallpaperBackground(
-                    wallpaper = wallpaper,
-                    dim = prefs.wallpaperDim,
-                    modifier = Modifier.fillMaxSize(),
-                )
+    // Blur the home content behind any open sheet or app menu (RenderEffect on Android 12+).
+    val sheetOpen = overlay != Overlay.None || appMenu != null
+    val blurTarget = when {
+        !sheetOpen -> 0.dp
+        quality == GlassQuality.FULL -> 28.dp
+        quality == GlassQuality.REDUCED -> 18.dp
+        else -> 0.dp
+    }
+    val homeBlur by animateDpAsState(
+        targetValue = blurTarget,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "homeBlur",
+    )
 
-                val showOnboarding = !isDefault && !launchedAsHome && !previewHome
-                if (showOnboarding) {
-                    OnboardingScreen(onPreview = { previewHome = true })
-                } else {
-                    HomeScreen(
-                        prefs = prefs,
-                        apps = apps,
-                        dockApps = dockApps,
-                        notificationCount = notifItems.size,
-                        onOpenDrawer = { viewModel.openOverlay(Overlay.Drawer()) },
-                        onOpenSearch = { viewModel.openOverlay(Overlay.Drawer(focusSearch = true)) },
-                        onOpenNotifications = { viewModel.openOverlay(Overlay.Notifications) },
-                        onOpenControlCenter = { viewModel.openOverlay(Overlay.ControlCenter) },
-                        onLaunch = viewModel::openApp,
-                        onLongPress = viewModel::openAppMenu,
-                    )
+    OpalineTheme(palette) {
+        CompositionLocalProvider(LocalGlassQuality provides quality) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(homeBlur, BlurredEdgeTreatment.Rectangle)
+                ) {
+                    val showOnboarding = !isDefault && !launchedAsHome && !previewHome
+                    if (showOnboarding) {
+                        OnboardingScreen(onPreview = { previewHome = true })
+                    } else {
+                        HomeScreen(
+                            prefs = prefs,
+                            apps = apps,
+                            dockApps = dockApps,
+                            notificationCount = notifItems.size,
+                            onOpenDrawer = { viewModel.openOverlay(Overlay.Drawer()) },
+                            onOpenSearch = { viewModel.openOverlay(Overlay.Drawer(focusSearch = true)) },
+                            onOpenNotifications = { viewModel.openOverlay(Overlay.Notifications) },
+                            onOpenControlCenter = { viewModel.openOverlay(Overlay.ControlCenter) },
+                            onLaunch = viewModel::openApp,
+                            onLongPress = viewModel::openAppMenu,
+                        )
+                    }
                 }
 
                 AnimatedContent(

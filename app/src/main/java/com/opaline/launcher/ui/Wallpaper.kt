@@ -1,35 +1,23 @@
 package com.opaline.launcher.ui
 
+import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Bitmap
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,68 +25,57 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 
-@Immutable
-data class WallpaperState(
-    val image: ImageBitmap,
-    val average: Color,
-)
-
-private fun loadWallpaperState(context: Context): WallpaperState? = runCatching {
-    val manager = WallpaperManager.getInstance(context)
-    val drawable = manager.peekDrawable() ?: manager.drawable ?: return null
-    val metrics = context.resources.displayMetrics
-    val intrinsicW = drawable.intrinsicWidth.takeIf { it > 0 } ?: metrics.widthPixels
-    val intrinsicH = drawable.intrinsicHeight.takeIf { it > 0 } ?: metrics.heightPixels
-    // Bound memory: keep the wallpaper at most ~1600px on its long edge.
-    val scale = min(1f, 1600f / max(intrinsicW, intrinsicH).toFloat())
-    val targetW = (intrinsicW * scale).toInt().coerceAtLeast(1)
-    val targetH = (intrinsicH * scale).toInt().coerceAtLeast(1)
-    val bitmap = drawable.toBitmap(width = targetW, height = targetH, config = Bitmap.Config.ARGB_8888)
-
-    val small = Bitmap.createScaledBitmap(bitmap, 24, 24, true)
-    val pixels = IntArray(24 * 24)
-    small.getPixels(pixels, 0, 24, 0, 0, 24, 24)
-    if (small !== bitmap) small.recycle()
-
-    var r = 0L
-    var g = 0L
-    var b = 0L
-    var count = 0L
-    for (pixel in pixels) {
-        val alpha = (pixel ushr 24) and 0xFF
-        if (alpha < 128) continue
-        r += (pixel shr 16) and 0xFF
-        g += (pixel shr 8) and 0xFF
-        b += pixel and 0xFF
-        count++
-    }
-    val average = if (count > 0L) {
-        Color((r / count).toInt(), (g / count).toInt(), (b / count).toInt())
-    } else {
-        Color(0xFF2A2438)
-    }
-    WallpaperState(bitmap.asImageBitmap(), average)
-}.getOrNull()
-
+/**
+ * Average color of the system wallpaper, read through WallpaperManager's color API.
+ *
+ * The launcher never reads the wallpaper bitmap: doing so needs storage permissions on
+ * Android 12 and is blocked on Android 13+. The real wallpaper stays visible behind the
+ * transparent activity window instead, and this only supplies the palette.
+ *
+ * Returns null while colors are unknown (or on Android 8.0, where the color API is missing),
+ * so callers can fall back to a neutral dark/light palette.
+ */
 @Composable
-fun rememberWallpaperState(): WallpaperState? {
+fun rememberWallpaperAverage(): Color? {
     val context = LocalContext.current.applicationContext
-    var state by remember { mutableStateOf<WallpaperState?>(null) }
+    var average by remember { mutableStateOf<Color?>(null) }
+
     DisposableEffect(context) {
+        val manager = runCatching { WallpaperManager.getInstance(context) }.getOrNull()
         val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
         var job: Job? = null
+        val hasColorApi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1
+
+        fun publish(colors: WallpaperColors?) {
+            average = colors?.let(::averageOf)
+        }
+
         fun reload() {
             job?.cancel()
+            if (manager == null || !hasColorApi) return
             job = scope.launch {
-                val loaded = withContext(Dispatchers.IO) { loadWallpaperState(context) }
-                if (loaded != null) state = loaded
+                val colors = withContext(Dispatchers.IO) {
+                    runCatching { manager.getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
+                }
+                if (colors != null) publish(colors)
             }
         }
+
         reload()
+
+        val listener = if (hasColorApi) {
+            WallpaperManager.OnColorsChangedListener { colors, which ->
+                if ((which and WallpaperManager.FLAG_SYSTEM) != 0) publish(colors)
+            }
+        } else {
+            null
+        }
+        if (manager != null && listener != null) {
+            runCatching { manager.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper())) }
+        }
+
+        // Safety net for devices that update the wallpaper without firing the colors callback.
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) = reload()
         }
@@ -110,69 +87,31 @@ fun rememberWallpaperState(): WallpaperState? {
                 ContextCompat.RECEIVER_EXPORTED,
             )
         }.isSuccess
+
         onDispose {
             job?.cancel()
             scope.cancel()
+            if (manager != null && listener != null) {
+                runCatching { manager.removeOnColorsChangedListener(listener) }
+            }
             if (registered) runCatching { context.unregisterReceiver(receiver) }
         }
     }
-    return state
+
+    return average
 }
 
-/** Draws the wallpaper cover-fitted to the root screen, compensating for a surface's root origin. */
-fun androidx.compose.ui.graphics.drawscope.DrawScope.drawWallpaper(
-    wallpaper: WallpaperState,
-    origin: Offset,
-    screenSize: IntSize,
-) {
-    if (screenSize.width <= 0 || screenSize.height <= 0) return
-    val image = wallpaper.image
-    val scale = max(screenSize.width / image.width.toFloat(), screenSize.height / image.height.toFloat())
-    val width = (image.width * scale).roundToInt().coerceAtLeast(1)
-    val height = (image.height * scale).roundToInt().coerceAtLeast(1)
-    val left = ((screenSize.width - width) / 2f - origin.x).roundToInt()
-    val top = ((screenSize.height - height) / 2f - origin.y).roundToInt()
-    drawImage(
-        image = image,
-        dstOffset = IntOffset(left, top),
-        dstSize = IntSize(width, height),
-        filterQuality = FilterQuality.High,
-    )
-}
+private fun averageOf(colors: WallpaperColors): Color {
+    val primary: Int = colors.primaryColor
+    val secondary: Int = colors.secondaryColor ?: primary
+    val tertiary: Int = colors.tertiaryColor ?: primary
 
-@Composable
-fun WallpaperBackground(
-    wallpaper: WallpaperState?,
-    dim: Float,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier) {
-        if (wallpaper != null) {
-            Spacer(
-                Modifier
-                    .matchParentSize()
-                    .drawBehind {
-                        drawWallpaper(wallpaper, Offset.Zero, IntSize(size.width.roundToInt(), size.height.roundToInt()))
-                        if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
-                        drawRect(
-                            Brush.radialGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.20f)),
-                                center = center,
-                                radius = max(size.width, size.height) * 0.82f,
-                            )
-                        )
-                    }
-            )
-        } else {
-            Spacer(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF2B2338), Color(0xFF3B3349), Color(0xFF1E2B33))
-                        )
-                    )
-            )
-        }
+    fun blend(shift: Int): Float {
+        val a = (primary shr shift) and 0xFF
+        val b = (secondary shr shift) and 0xFF
+        val c = (tertiary shr shift) and 0xFF
+        return (a * 0.55f + b * 0.30f + c * 0.15f) / 255f
     }
+
+    return Color(blend(16), blend(8), blend(0))
 }

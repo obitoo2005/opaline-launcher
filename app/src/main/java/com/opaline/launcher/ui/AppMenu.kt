@@ -76,7 +76,6 @@ fun AppMenuOverlay(
                 shape = RoundedCornerShape(36.dp),
                 strong = true,
                 elevation = 26.dp,
-                lensCornerDp = 36f,
             ) {
                 Column(
                     modifier = Modifier

@@ -152,7 +152,6 @@ private fun NotificationAccessCard(onEnableAccess: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         elevation = 0.dp,
-        lensCornerDp = 28f,
     ) {
         Column(
             modifier = Modifier
@@ -218,7 +217,6 @@ private fun EmptyNotifications(connected: Boolean) {
                 modifier = Modifier.size(86.dp),
                 shape = CircleShape,
                 elevation = 10.dp,
-                lensCornerDp = 999f,
             ) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
@@ -274,7 +272,6 @@ private fun NotificationCard(
             ),
         shape = cardShape,
         elevation = 0.dp,
-        lensCornerDp = 24f,
     ) {
         Row(
             modifier = Modifier

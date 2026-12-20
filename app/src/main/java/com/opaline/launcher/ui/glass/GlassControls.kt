@@ -100,7 +100,6 @@ fun GlassIconButton(
             modifier = Modifier.fillMaxSize(),
             shape = CircleShape,
             elevation = 10.dp,
-            lensCornerDp = 999f,
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(
@@ -176,7 +175,7 @@ fun OpalineButton(
                 Text(text = text, color = palette.onAccent, style = MaterialTheme.typography.labelLarge)
             }
         } else {
-            GlassSurface(shape = CircleShape, elevation = 8.dp, lensCornerDp = 999f) {
+            GlassSurface(shape = CircleShape, elevation = 8.dp) {
                 Row(
                     modifier = Modifier
                         .clip(CircleShape)
@@ -222,7 +221,6 @@ fun GlassPillButton(
         },
         shape = CircleShape,
         elevation = 8.dp,
-        lensCornerDp = 999f,
     ) {
         Row(
             modifier = Modifier
@@ -400,7 +398,6 @@ fun <T> SegmentedControl(
         modifier = modifier.fillMaxWidth(),
         shape = CircleShape,
         elevation = 0.dp,
-        lensCornerDp = 999f,
     ) {
         Row(
             modifier = Modifier

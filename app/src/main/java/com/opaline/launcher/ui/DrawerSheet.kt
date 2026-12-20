@@ -98,7 +98,6 @@ fun DrawerSheet(
                     modifier = Modifier.weight(1f),
                     shape = CircleShape,
                     elevation = 0.dp,
-                    lensCornerDp = 999f,
                 ) {
                     Row(
                         modifier = Modifier

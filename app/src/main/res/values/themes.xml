@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Opaline" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@drawable/window_background</item>
-        <item name="android:windowShowWallpaper">false</item>
+        <!-- Transparent window so the system wallpaper (static or live) shows through. -->
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

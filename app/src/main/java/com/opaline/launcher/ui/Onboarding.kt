@@ -76,7 +76,6 @@ fun OnboardingScreen(onPreview: () -> Unit) {
             shape = RoundedCornerShape(40.dp),
             strong = true,
             elevation = 26.dp,
-            lensCornerDp = 40f,
         ) {
             Column(
                 modifier = Modifier
@@ -97,7 +96,7 @@ fun OnboardingScreen(onPreview: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "Opaline is a calm, glass-first home screen for Android. " +
-                        "Your wallpaper glows through every surface, refracted at the edges like real opal.",
+                        "Your wallpaper glows through every surface, softened by frosted glass and a luminous rim.",
                     color = palette.inkSecondary,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,

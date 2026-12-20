@@ -124,7 +124,6 @@ fun HomeScreen(
                 GlassSurface(
                     shape = RoundedCornerShape(28.dp),
                     elevation = 12.dp,
-                    lensCornerDp = 28f,
                 ) {
                     Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
                         Text(
@@ -158,7 +157,6 @@ fun HomeScreen(
                         ),
                     shape = CircleShape,
                     elevation = 10.dp,
-                    lensCornerDp = 999f,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -291,7 +289,6 @@ fun HomeScreen(
                     ),
                 shape = CircleShape,
                 elevation = 10.dp,
-                lensCornerDp = 999f,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
@@ -338,7 +335,6 @@ private fun Dock(
         shape = RoundedCornerShape(34.dp),
         strong = true,
         elevation = 22.dp,
-        lensCornerDp = 36f,
     ) {
         if (dockApps.isEmpty()) {
             Box(

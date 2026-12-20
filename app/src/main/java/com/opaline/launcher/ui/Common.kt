@@ -146,7 +146,6 @@ fun SheetPanel(
                 shape = shape,
                 strong = strong,
                 elevation = 26.dp,
-                lensCornerDp = 40f,
                 content = content,
             )
         }
