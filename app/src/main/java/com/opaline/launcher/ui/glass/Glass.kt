@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -131,7 +132,7 @@ fun GlassSurface(
             Box(
                 Modifier
                     .matchParentSize()
-                    .graphicsLayer { renderEffect = effect }
+                    .graphicsLayer { renderEffect = effect?.asComposeRenderEffect() }
                     .drawBehind {
                         val wallpaper = backdrop.wallpaper ?: return@drawBehind
                         drawWallpaper(wallpaper, origin = origin, screenSize = backdrop.screenSize)

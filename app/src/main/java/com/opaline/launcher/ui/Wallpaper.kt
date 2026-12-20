@@ -158,7 +158,7 @@ fun WallpaperBackground(
                             Brush.radialGradient(
                                 colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.20f)),
                                 center = center,
-                                radius = maxDimension * 0.82f,
+                                radius = max(size.width, size.height) * 0.82f,
                             )
                         )
                     }
