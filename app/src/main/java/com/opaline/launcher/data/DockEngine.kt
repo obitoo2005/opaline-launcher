@@ -70,7 +70,7 @@ object DockEngine {
         if (key in keys) {
             keys.remove(key)
         } else {
-            if (keys.size >= LIMIT) keys.removeAt(0)
+            while (keys.size >= LIMIT) keys.removeAt(0)
             keys.add(key)
         }
         return keys
