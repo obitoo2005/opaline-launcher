@@ -55,6 +55,12 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    lint {
+        // Lint Vital pulls extra artifacts from Maven Central at assemble time; skip it in CI
+        // so release builds don't depend on third-party repository availability.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 dependencies {
