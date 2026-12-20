@@ -102,9 +102,9 @@ fun rememberWallpaperAverage(): Color? {
 }
 
 private fun averageOf(colors: WallpaperColors): Color {
-    val primary: Int = colors.primaryColor
-    val secondary: Int = colors.secondaryColor ?: primary
-    val tertiary: Int = colors.tertiaryColor ?: primary
+    val primary: Int = colors.primaryColor.toArgb()
+    val secondary: Int = colors.secondaryColor?.toArgb() ?: primary
+    val tertiary: Int = colors.tertiaryColor?.toArgb() ?: primary
 
     fun blend(shift: Int): Float {
         val a = (primary shr shift) and 0xFF
